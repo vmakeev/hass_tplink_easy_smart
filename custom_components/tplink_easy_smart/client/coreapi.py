@@ -303,7 +303,23 @@ class TpLinkWebApi:
         self._active_csrf = None
 
     async def authenticate(self) -> None:
-        """Perform authentication and return true when authentication success"""
+        """Authenticate, retrying once when the switch drops the logon connection.
+
+        Logging in does not change the switch configuration, so one retry is safe.
+        Rejections (wrong credentials, too many users, ...) are never retried.
+        """
+        for attempt in range(2):
+            try:
+                await self._authenticate_once()
+                return
+            except ApiCallError as ex:
+                if ex.code != APICALL_ERRCODE_DISCONNECTED or attempt:
+                    raise
+            _LOGGER.debug("Logon disconnected; retrying once")
+            await asyncio.sleep(0.5)
+
+    async def _authenticate_once(self) -> None:
+        """Perform a single logon attempt."""
         try:
             _LOGGER.debug("Authentication started")
             self._refresh_session()
