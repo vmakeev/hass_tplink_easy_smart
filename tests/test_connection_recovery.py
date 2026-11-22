@@ -104,8 +104,9 @@ def test_post_write_is_not_retried_automatically():
     assert api._post_raw.await_count == 1
 
 
-def test_login_transport_disconnection_is_not_bad_credentials():
+def test_login_transport_disconnection_is_not_bad_credentials(monkeypatch):
     api = new_api()
+    monkeypatch.setattr(core.asyncio, "sleep", AsyncMock())
     api._is_initialized = False
     api._refresh_session = Mock()
     api._post_raw = AsyncMock(side_effect=disconnected())
@@ -113,11 +114,13 @@ def test_login_transport_disconnection_is_not_bad_credentials():
         asyncio.run(api._ensure_initialized())
     assert exc.value.code == core.APICALL_ERRCODE_DISCONNECTED
     assert api._is_initialized is False
-    assert api._post_raw.await_count == 1
+    # One retry for the dropped logon connection, then the transport error.
+    assert api._post_raw.await_count == 2
 
 
-def test_login_body_disconnect_is_transport_error():
+def test_login_body_disconnect_is_transport_error(monkeypatch):
     api = new_api()
+    monkeypatch.setattr(core.asyncio, "sleep", AsyncMock())
     api._refresh_session = Mock()
     api._post_raw = AsyncMock(
         return_value=response(exception=ServerDisconnectedError())
@@ -125,7 +128,7 @@ def test_login_body_disconnect_is_transport_error():
     with pytest.raises(core.ApiCallError) as exc:
         asyncio.run(api.authenticate())
     assert exc.value.category == core.APICALL_ERRCAT_DISCONNECTED
-    assert api._post_raw.await_count == 1
+    assert api._post_raw.await_count == 2
 
 
 def test_real_credential_rejection_still_authentication_error():
@@ -137,3 +140,37 @@ def test_real_credential_rejection_still_authentication_error():
     with pytest.raises(core.AuthenticationError) as exc:
         asyncio.run(api.authenticate())
     assert exc.value.reason_code == core.AUTH_FAILURE_CREDENTIALS
+
+
+LOGON_OK = "<script>var logonInfo = new Array(0, 0);</script>"
+LOGON_BAD_PASSWORD = "<script>var logonInfo = new Array(1, 0);</script>"
+
+
+def test_logon_retries_single_disconnect(monkeypatch):
+    api = new_api()
+    api._refresh_session = Mock()
+    api._post_raw = AsyncMock(side_effect=[disconnected(), response(LOGON_OK)])
+    monkeypatch.setattr(core.asyncio, "sleep", AsyncMock())
+    asyncio.run(api.authenticate())
+    assert api._post_raw.await_count == 2
+
+
+def test_logon_gives_up_after_second_disconnect(monkeypatch):
+    api = new_api()
+    api._refresh_session = Mock()
+    api._post_raw = AsyncMock(side_effect=[disconnected(), disconnected()])
+    monkeypatch.setattr(core.asyncio, "sleep", AsyncMock())
+    with pytest.raises(core.ApiCallError) as err:
+        asyncio.run(api.authenticate())
+    assert err.value.code == core.APICALL_ERRCODE_DISCONNECTED
+    assert api._post_raw.await_count == 2
+
+
+def test_logon_does_not_retry_wrong_credentials(monkeypatch):
+    api = new_api()
+    api._refresh_session = Mock()
+    api._post_raw = AsyncMock(return_value=response(LOGON_BAD_PASSWORD))
+    monkeypatch.setattr(core.asyncio, "sleep", AsyncMock())
+    with pytest.raises(core.AuthenticationError):
+        asyncio.run(api.authenticate())
+    assert api._post_raw.await_count == 1
