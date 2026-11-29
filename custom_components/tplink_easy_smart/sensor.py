@@ -19,6 +19,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .client.const import FEATURE_POE
+from .client.classes import PortSpeed
 
 from .helpers import (
     generate_entity_id,
@@ -32,6 +33,9 @@ _LOGGER = logging.getLogger(__name__)
 
 _FUNCTION_DISPLAYED_NAME_NETWORK_INFO: Final = "Network info"
 _FUNCTION_UID_NETWORK_INFO: Final = "network_info"
+
+_FUNCTION_DISPLAYED_NAME_PORTS_UP: Final = "Ports up"
+_FUNCTION_UID_PORTS_UP: Final = "ports_up"
 
 _FUNCTION_DISPLAYED_NAME_POE_INFO: Final = "PoE consumption"
 _FUNCTION_UID_POE_INFO: Final = "poe_consumption"
@@ -75,6 +79,17 @@ async def async_setup_entry(
                 device_name=coordinator.get_switch_info().name,
                 function_uid=_FUNCTION_UID_NETWORK_INFO,
                 function_name=_FUNCTION_DISPLAYED_NAME_NETWORK_INFO,
+            ),
+        ),
+        TpLinkPortsUpSensor(
+            coordinator,
+            TpLinkSensorEntityDescription(
+                key="ports_up",
+                icon="mdi:ethernet",
+                state_class=SensorStateClass.MEASUREMENT,
+                device_name=coordinator.get_switch_info().name,
+                function_uid=_FUNCTION_UID_PORTS_UP,
+                function_name=_FUNCTION_DISPLAYED_NAME_PORTS_UP,
             ),
         ),
     ]
@@ -158,6 +173,47 @@ class TpLinkNetworkInfoSensor(TpLinkSensor):
             self._attr_extra_state_attributes["mac"] = system_info.mac
             self._attr_extra_state_attributes["gateway"] = system_info.gateway
             self._attr_extra_state_attributes["netmask"] = system_info.netmask
+            self._attr_available = True
+        else:
+            self._attr_available = False
+        super()._handle_coordinator_update()
+
+
+# ---------------------------
+#   TpLinkPortsUpSensor
+# ---------------------------
+class TpLinkPortsUpSensor(TpLinkSensor):
+    """Number of ports that are enabled and have a link."""
+
+    entity_description: TpLinkSensorEntityDescription
+    _attr_native_value: int | None = None
+
+    def __init__(
+        self,
+        coordinator: TpLinkDataUpdateCoordinator,
+        description: TpLinkSensorEntityDescription,
+    ) -> None:
+        """Initialize."""
+        super().__init__(coordinator, description)
+        self._attr_native_value = None
+        self._attr_extra_state_attributes = {}
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        ports = [
+            self.coordinator.get_port_state(number)
+            for number in range(1, self.coordinator.ports_count + 1)
+        ]
+        ports = [port for port in ports if port is not None]
+        if ports:
+            up = [
+                port.number
+                for port in ports
+                if port.enabled and port.speed_actual != PortSpeed.LINK_DOWN
+            ]
+            self._attr_native_value = len(up)
+            self._attr_extra_state_attributes["ports_total"] = len(ports)
+            self._attr_extra_state_attributes["ports_up"] = up
             self._attr_available = True
         else:
             self._attr_available = False
