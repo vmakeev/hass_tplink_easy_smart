@@ -72,6 +72,7 @@ Advanced settings include:
 
 * Network information ([read more](docs/sensors.md#network-information))
 * PoE consumption ([read more](docs/sensors.md#poe-consumption))
+* Ports up ([read more](docs/sensors.md#ports-up))
 
 ## Binary sensors
 

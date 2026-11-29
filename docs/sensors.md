@@ -19,6 +19,25 @@ The sensor exposes the following attributes:
 | `netmask`         | Subnet mask                   |
 
 
+## Ports up
+
+The component counts how many ports currently have a link.
+The sensor value is the number of ports that are enabled and not in the `Link Down` state.
+
+There is one sensor that is always present:
+* `sensor.<integration_name>_ports_up`
+
+The sensor exposes the following attributes:
+
+|    Attribute    |              Description               |
+|-----------------|----------------------------------------|
+| `ports_total`   | Total number of ports on the switch    |
+| `ports_up`      | Numbers of the ports that have a link  |
+
+For example, to show the value as `3/5` in a template:
+`{{ states('sensor.<integration_name>_ports_up') }}/{{ state_attr('sensor.<integration_name>_ports_up', 'ports_total') }}`
+
+
 ## PoE consumption
 
 The component allows you to get the PoE information of the switch. 
