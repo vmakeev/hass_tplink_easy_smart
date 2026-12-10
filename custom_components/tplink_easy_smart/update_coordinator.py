@@ -17,7 +17,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .client.classes import PoePowerLimit, PoePriority, TpLinkSystemInfo
+from .client.classes import PoePowerLimit, PoePriority, TpLinkSystemInfo, VlanState
 from .client.const import FEATURE_POE
 from .client.tplink_api import PoeState, PortPoeState, PortSpeed, PortState, TpLinkApi
 from .const import ATTR_MANUFACTURER, DEFAULT_SCAN_INTERVAL, DOMAIN
@@ -45,6 +45,7 @@ class TpLinkDataUpdateCoordinator(DataUpdateCoordinator):
         self._port_states: list[PortState] = []
         self._port_poe_states: list[PortPoeState] = []
         self._poe_state: PoeState | None = None
+        self._vlan_state: VlanState | None = None
 
         update_interval = config_entry.options.get(
             CONF_SCAN_INTERVAL,
@@ -96,6 +97,10 @@ class TpLinkDataUpdateCoordinator(DataUpdateCoordinator):
             return None
         return self._port_poe_states[number - 1]
 
+    def get_vlan_state(self) -> VlanState | None:
+        """Return the 802.1Q VLAN configuration."""
+        return self._vlan_state
+
     def get_switch_info(self) -> TpLinkSystemInfo | None:
         """Return the information of the switch."""
         return self._switch_info
@@ -122,6 +127,7 @@ class TpLinkDataUpdateCoordinator(DataUpdateCoordinator):
         await self._update_port_states()
         await self._update_poe_state()
         await self._update_port_poe_states()
+        await self._update_vlan_state()
         _LOGGER.debug("Update completed")
 
     async def async_unload(self) -> None:
@@ -139,6 +145,14 @@ class TpLinkDataUpdateCoordinator(DataUpdateCoordinator):
         except Exception as ex:
             _LOGGER.warning("Can not get port states: %s", repr(ex))
             self._port_states = []
+
+    async def _update_vlan_state(self):
+        """Update the 802.1Q VLAN configuration."""
+        try:
+            self._vlan_state = await self._api.get_vlan_state()
+        except Exception as ex:
+            _LOGGER.warning("Can not get vlan state: %s", repr(ex))
+            self._vlan_state = None
 
     async def _update_poe_state(self):
         """Update the switch PoE state."""

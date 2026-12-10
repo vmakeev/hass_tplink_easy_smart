@@ -194,6 +194,23 @@ class TpLinkPortStateBinarySensor(TpLinkBinarySensor):
             self._attr_extra_state_attributes[
                 "speed_config"
             ] = DISPLAYED_PORT_SPEED.get(port_info.speed_config)
+
+            vlan_state = self.coordinator.get_vlan_state()
+            if vlan_state and vlan_state.enabled:
+                number = port_info.number
+                if len(vlan_state.pvids) >= number:
+                    self._attr_extra_state_attributes["pvid"] = vlan_state.pvids[
+                        number - 1
+                    ]
+                self._attr_extra_state_attributes["untagged_vlans"] = [
+                    v.vlan_id for v in vlan_state.vlans if number in v.untagged_ports
+                ]
+                self._attr_extra_state_attributes["tagged_vlans"] = [
+                    v.vlan_id for v in vlan_state.vlans if number in v.tagged_ports
+                ]
+            else:
+                for key in ("pvid", "untagged_vlans", "tagged_vlans"):
+                    self._attr_extra_state_attributes.pop(key, None)
         else:
             self._attr_available = False
             self._attr_is_on = None

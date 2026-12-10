@@ -17,6 +17,8 @@ The sensor exposes the following attributes:
 | `mac`             | The MAC address or the switch |
 | `gateway`         | Default gateway               |
 | `netmask`         | Subnet mask                   |
+| `vlan_8021q`      | Whether 802.1Q VLAN is enabled (only if the switch has the 802.1Q VLAN pages) |
+| `vlans`           | Configured 802.1Q VLANs, VLAN ID to name (only if the switch has the 802.1Q VLAN pages) |
 
 
 ## PoE consumption
@@ -56,6 +58,11 @@ Each sensor exposes the following attributes:
 | `number`             | The number of the port       |
 | `speed`              | Actual connection speed*     |
 | `speed_config`       | Configured connection speed* |
+| `pvid`               | Port VLAN ID** |
+| `untagged_vlans`     | VLAN IDs the port is an untagged member of** |
+| `tagged_vlans`       | VLAN IDs the port is a tagged member of** |
+
+\*\* only present while 802.1Q VLAN is enabled on the switch.
 
 \* the connection speed is represented by the following values:
 

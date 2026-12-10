@@ -120,6 +120,27 @@ class PortState:
 
 
 # ---------------------------
+#   Vlan
+# ---------------------------
+@dataclass
+class Vlan:
+    vlan_id: int
+    name: str
+    tagged_ports: list[int]
+    untagged_ports: list[int]
+
+
+# ---------------------------
+#   VlanState
+# ---------------------------
+@dataclass
+class VlanState:
+    enabled: bool
+    vlans: list[Vlan]
+    pvids: list[int]
+
+
+# ---------------------------
 #   PortPoeState
 # ---------------------------
 @dataclass
