@@ -13,6 +13,8 @@ from .classes import (
     PortSpeed,
     PortState,
     TpLinkSystemInfo,
+    Vlan,
+    VlanState,
 )
 from .const import (
     FEATURE_POE,
@@ -22,6 +24,8 @@ from .const import (
     URL_POE_SETTINGS_SET,
     URL_PORT_SETTINGS_SET,
     URL_PORTS_SETTINGS_GET,
+    URL_VLAN_8021Q_GET,
+    URL_VLAN_PVID_GET,
 )
 from .coreapi import TpLinkWebApi, VariableType
 from .utils import TpLinkFeaturesDetector
@@ -167,6 +171,40 @@ class TpLinkApi:
             result.append(state)
 
         return result
+
+    async def get_vlan_state(self) -> VlanState | None:
+        """Return the 802.1Q VLAN configuration, or None when the switch has no 802.1Q pages."""
+        qvlan = await self._core_api.get_variable(
+            URL_VLAN_8021Q_GET, "qvlan_ds", VariableType.Dict
+        )
+        if not qvlan:
+            return None
+
+        port_num = qvlan.get("portNum", 0)
+        ports = range(1, port_num + 1)
+
+        vlans: list[Vlan] = []
+        for index in range(qvlan.get("count", 0)):
+            tagged = qvlan["tagMbrs"][index]
+            untagged = qvlan["untagMbrs"][index]
+            vlans.append(
+                Vlan(
+                    vlan_id=qvlan["vids"][index],
+                    name=qvlan["names"][index],
+                    tagged_ports=[p for p in ports if tagged & (1 << (p - 1))],
+                    untagged_ports=[p for p in ports if untagged & (1 << (p - 1))],
+                )
+            )
+
+        pvid = await self._core_api.get_variable(
+            URL_VLAN_PVID_GET, "pvid_ds", VariableType.Dict
+        )
+
+        return VlanState(
+            enabled=qvlan.get("state") == 1,
+            vlans=vlans,
+            pvids=list(pvid.get("pvids", [])) if pvid else [],
+        )
 
     async def get_port_poe_states(self) -> list[PortPoeState]:
         """Return the port states."""

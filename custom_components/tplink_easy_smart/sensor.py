@@ -158,6 +158,12 @@ class TpLinkNetworkInfoSensor(TpLinkSensor):
             self._attr_extra_state_attributes["mac"] = system_info.mac
             self._attr_extra_state_attributes["gateway"] = system_info.gateway
             self._attr_extra_state_attributes["netmask"] = system_info.netmask
+            vlan_state = self.coordinator.get_vlan_state()
+            if vlan_state:
+                self._attr_extra_state_attributes["vlan_8021q"] = vlan_state.enabled
+                self._attr_extra_state_attributes["vlans"] = {
+                    v.vlan_id: v.name for v in vlan_state.vlans
+                }
             self._attr_available = True
         else:
             self._attr_available = False
